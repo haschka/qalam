@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>haschka@users.noreply.github.com</email>
+		<name>haschka</name>
+	</maintainer>
+	<upstream>
+		<remote-id type="github">haschka/qalam</remote-id>
+		<bugs-to>https://github.com/haschka/qalam/issues</bugs-to>
+	</upstream>
+	<longdescription>
+		Qalam is a notebook for tablets with a pen: pressure makes the line
+		wider, the other end of the pen rubs out, a swipe turns the sheet.
+		Sheets are kept in books, which are directories of text files, save
+		themselves, and are exported as PDF or PNG.
+	</longdescription>
+</pkgmetadata>

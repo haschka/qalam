@@ -1,0 +1,61 @@
+.TH QALAM 1 "December 2026" "qalam 0.1"
+.SH NAME
+qalam \- a notebook for a pen, on X11
+.SH SYNOPSIS
+.B qalam
+[\fIoptions\fR] [\fIbook\fR]
+.SH DESCRIPTION
+The harder the pen is pressed, the wider its line. Its other end rubs out, its side button moves the sheet. A finger swiped sideways turns the sheet, and past the last one begins a new one; two fingers zoom. While the pen is near, fingers do nothing.
+.PP
+A sheet is written when the pen rests. F1 lists all commands with their keys.
+.SH OPTIONS
+.TP
+.B \-n, \-\-new
+Start on an empty sheet.
+.TP
+.B \-d, \-\-dir \fIdirectory
+Where the books are, this time. C\-x d chooses a place for good.
+.TP
+.B \-f, \-\-fullscreen
+Begin on the whole screen. F11, or the corners at the top right, change between it and a window.
+.TP
+.B \-e, \-\-eval \fIcommand
+Run a command as M\-x does; may be repeated. What follows its name is typed at its prompt.
+.TP
+.B \-b, \-\-batch
+No window: run the commands, save, leave.
+.TP
+.B \-\-shot \fIfile.png
+A picture of the window; implies \-\-batch. See also \-\-size \fIW\fBx\fIH\fR and \-\-dpi \fIN\fR.
+.TP
+.B \-\-selftest, \-\-version, \-\-help
+
+.SH FILES
+A book is a directory, a sheet a text file in it, described in README.md. Without an argument the book used last is opened.
+.TP
+.I NNNN.sheet
+A sheet.
+.TP
+.I NNNN.deleted
+A deleted sheet; rename it to get it back.
+.TP
+.I NNNN.damaged
+A file that could not be read to its end, kept as it was.
+.TP
+.I ~/.config/qalam/directory
+The place chosen with C\-x d.
+.SH ENVIRONMENT AND X RESOURCES
+.TP
+.BR QALAM_DIR ", " qalam.books
+Where the books are, instead of ~/notes. The environment comes before what was chosen with C\-x d, that before the resource. On a machine whose home is in memory this has to be another place.
+.TP
+.B Xft.dpi
+The resolution of the screen.
+.SH EXAMPLE
+.EX
+qalam \-b \-e 'export\-pdf physics.pdf' physics
+.EE
+.SH SEE ALSO
+.BR obscura (1),
+.BR veda (1),
+.BR nebu (1)
