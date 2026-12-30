@@ -62,6 +62,8 @@ void ui_run(void);
 void ui_quit(void);
 void ui_shot(const char *png, int w, int h);        /* draw the window to a file  */
 int  ui_command(const char *line);                  /* "name argument", 0 unknown */
+void ui_press(const char *k);                       /* a key, by its emacs name  */
+int  ui_helping(void);                              /* the help is shown         */
 void ui_feed(const Ptr *p);                         /* what the X server would    */
 const char *ui_resource(const char *name);          /* ~/.Xresources, or NULL     */
 char *ui_resource_path(const char *env, const char *res, const char *fallback);

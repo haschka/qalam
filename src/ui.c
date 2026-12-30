@@ -725,11 +725,24 @@ key(const char *k, const char *text)
 			return;
 		}
 	}
-	if(help_on && (!strcmp(k, "<next>") || !strcmp(k, "C-v") || !strcmp(k, "<down>") || !strcmp(k, "C-n"))) {
-		help_y = fmin(help_y + 6 * touch, fmax(0, help_total - win_h + 2 * bar_h)); ui_redraw(); return;
-	}
-	if(help_on && (!strcmp(k, "<prior>") || !strcmp(k, "M-v") || !strcmp(k, "<up>") || !strcmp(k, "C-p"))) {
-		help_y = fmax(0, help_y - 6 * touch); ui_redraw(); return;
+	/* the help is for reading: a key turns its pages or closes it, and never
+	 * does something unseen to what is behind it */
+	if(help_on && !*pending && !describing) {
+		static const char *const down[] = { "<next>", "C-v", "SPC", "<down>", "C-n", "n" }, *const up[] = { "<prior>", "M-v", "DEL", "<up>", "C-p", "p" };
+		static const char *const go_on[] = { "C-h", "C-x", "C-c", "M-x" };
+		double end = fmax(0, help_total - win_h + 2 * bar_h);
+		for(int i = 0; i < 6; i++) {
+			double by = i < 3 ? win_h - 2 * bar_h - 2 * touch : 2 * touch;
+			if(!strcmp(k, down[i])) { help_y = fmin(help_y + by, end); ui_redraw(); return; }
+			if(!strcmp(k, up[i])) { help_y = fmax(0, help_y - by); ui_redraw(); return; }
+		}
+		if(!strcmp(k, "<home>") || !strcmp(k, "M-<")) { help_y = 0; ui_redraw(); return; }
+		if(!strcmp(k, "<end>") || !strcmp(k, "M->")) { help_y = end; ui_redraw(); return; }
+		help_on = 0;
+		ui_redraw();
+		for(size_t i = 0; i < sizeof go_on / sizeof *go_on; i++) help_on |= !strcmp(k, go_on[i]);
+		if(!help_on) return;
+		help_on = 0;
 	}
 	snprintf(seq, sizeof seq, "%s%s%s", pending, *pending ? " " : "", k);
 	*pending = 0;
@@ -748,6 +761,9 @@ key(const char *k, const char *text)
 	if(b->seq) ui_command(b->cmd);
 	else ui_msg(&c_dim, "%s is undefined", seq);
 }
+
+void ui_press(const char *k) { key(k, ""); }
+int ui_helping(void) { return help_on; }
 
 static void
 on_key(XKeyEvent *e)
@@ -777,17 +793,21 @@ on_key(XKeyEvent *e)
 /* ------------------------------------------------------------------- help */
 
 static void
+ic_close(cairo_t *cr)
+{
+	cairo_move_to(cr, 6, 6), cairo_line_to(cr, 18, 18);
+	cairo_move_to(cr, 18, 6), cairo_line_to(cr, 6, 18);
+}
+
+static void
 draw_help(cairo_t *cr, double w, double h)
 {
-	double y = bar_h + pad - help_y, kc = 20 * char_w, lh = touch * 0.62;
+	double y = bar_h + touch + pad - help_y, kc = 20 * char_w, lh = touch * 0.62;
 	fill_rect(cr, 0, bar_h, w, h - 2 * bar_h, &c_bg);
 	cairo_save(cr);
 	cairo_rectangle(cr, 0, bar_h, w, h - 2 * bar_h);
 	cairo_clip(cr);
 	nhits = 0;
-	draw_text(cr, "help", 2 * pad, y, 0, &c_accent);
-	draw_text(cr, "a tap runs the command, F1 closes, C-h k says what a key does", 2 * pad + 6 * char_w, y, 0, &c_dim);
-	y += lh * 1.3;
 	for(const char *const *s = app->hints; s && *s; s++, y += row_h) draw_text(cr, *s, 2 * pad, y, w - 4 * pad, &c_text);
 	y += row_h / 2;
 	for(const Cmd *c = app->cmds; c->name; c++, y += lh) {
@@ -801,6 +821,13 @@ draw_help(cairo_t *cr, double w, double h)
 		hit(0, y - (lh - bar_h) / 2, w, lh, "help-run", c->name);
 	}
 	help_total = y + help_y;
+	/* its head stays, with the way out */
+	fill_rect(cr, 0, bar_h, w, touch, &c_bg);
+	draw_text(cr, "help", 2 * pad, bar_h + (touch - bar_h) / 2, 0, &c_accent);
+	draw_text(cr, "ESC, q or F1 closes   SPC DEL scroll   a click runs the command   C-h k says what a key does", 2 * pad + 6 * char_w, bar_h + (touch - bar_h) / 2, w - touch - 8 * char_w - 3 * pad, &c_dim);
+	hit(0, bar_h, w - touch, touch, "help", NULL);
+	button(cr, w - touch - pad, bar_h, touch, ic_close, &c_accent, 0, "help");
+	fill_rect(cr, 0, bar_h + touch - lw, w, lw, &c_accent);
 	cairo_restore(cr);
 }
 
@@ -1115,6 +1142,17 @@ ui_headless(const UiApp *a, double d)
 
 static void window_icon(void);
 
+/* another window that is gone while we answer it is no reason to die, with
+ * marks that are not saved */
+static int
+x_error(Display *d, XErrorEvent *e)
+{
+	char s[128];
+	XGetErrorText(d, e->error_code, s, sizeof s);
+	fprintf(stderr, "%s: X: %s (request %d)\n", app ? app->name : "", s, e->request_code);
+	return 0;
+}
+
 int
 ui_open(const UiApp *a, int whole)
 {
@@ -1159,6 +1197,7 @@ ui_open(const UiApp *a, int whole)
 	net_state = XInternAtom(dpy, "_NET_WM_STATE", False);
 	net_full = XInternAtom(dpy, "_NET_WM_STATE_FULLSCREEN", False);
 	XSetWMProtocols(dpy, win, &wm_delete, 1);
+	XSetErrorHandler(x_error);
 	if(whole)
 		XChangeProperty(dpy, win, net_state, XA_ATOM, 32, PropModeReplace, (unsigned char *)&net_full, 1);
 	fullscreen = whole;

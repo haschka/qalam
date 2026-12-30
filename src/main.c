@@ -1361,6 +1361,15 @@ selftest(void)
 		p = ui_dir("QALAM_DIR", "books", "~/notes"); CHECK(!strcmp(p, "/elsewhere")); free(p);
 		cmd_dir(0); ui_shot("/dev/null", 1920, 1280); ui_command("prompt-choose ");
 	}
+	{       /* the help: read, and left by any of these; nothing happens behind it */
+		static const char *const out[] = { "<f1>", "ESC", "q", "C-g", "RET", "e" };
+		for(size_t i = 0; i < sizeof out / sizeof *out; i++) {
+			ui_press("<f1>"); CHECK(ui_helping());
+			ui_press("SPC"), ui_press("<up>"); CHECK(ui_helping());
+			ui_shot("/dev/null", 1000, 700);
+			ui_press(out[i]); CHECK(!ui_helping());
+		}
+	}
 	for(const Key *q = keys; q->seq; q++) {     /* every key has its command */
 		const Cmd *c;
 		for(c = all; c->name && strcmp(c->name, q->cmd); c++) {}
